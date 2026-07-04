@@ -494,7 +494,7 @@ export class GameEngine {
     if (this.enemiesToSpawn.length === 0 && this.enemies.length === 0) {
       this.waveInProgress = false;
       this.isWaveActive = false;
-      this.waveCountdown = 5;
+        this.waveCountdown = 3;
       this.emitState();
     }
   }
