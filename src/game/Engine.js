@@ -129,17 +129,57 @@ class Tower {
     return 10 * this.type.cost * Math.pow(2, this.level - 1);
   }
 
+  getBuyLevelCost() {
+    const killsReq = this.getKillsRequired();
+    const costReq = this.getCostRequired();
+    const ratio = Math.min(1, this.kills / killsReq);
+    return Math.ceil(costReq * (10 - ratio * 10));
+  }
+
+  buyLevel() {
+    const cost = this.getBuyLevelCost();
+    if (this.engine && this.engine.points >= cost) {
+      this.engine.points -= cost;
+      this.kills = 0;
+      this.level++;
+      this.engine.emitState();
+    }
+  }
+
   getDamage() {
-    return this.type.baseDamage * (1 + (this.getEffectiveLevel() - 1) * 0.5);
+    const level = this.getEffectiveLevel() - 1;
+    const id = this.type.id;
+    let bonus = 0;
+    if (id === 'cannon') bonus = 0.10;
+    else if (id === 'sniper') bonus = 0.25;
+    else if (id === 'missile') bonus = 0.15;
+    return this.type.baseDamage * (1 + level * bonus);
   }
 
   getRange() {
-    return this.type.baseRange * (1 + (this.getEffectiveLevel() - 1) * 0.15);
+    const level = this.getEffectiveLevel() - 1;
+    const id = this.type.id;
+    let bonus = 0;
+    if (id === 'pulse') bonus = 0.25;
+    else if (id === 'missile') bonus = 0.10;
+    return this.type.baseRange * (1 + level * bonus);
   }
 
   getSplashRadius() {
     if (!this.type.splash) return 0;
-    return this.type.splash * (1 + (this.getEffectiveLevel() - 1) * 0.1);
+    const level = this.getEffectiveLevel() - 1;
+    const id = this.type.id;
+    let bonus = 0;
+    if (id === 'cannon') bonus = 0.15;
+    return this.type.splash * (1 + level * bonus);
+  }
+
+  getFireRate() {
+    const level = this.getEffectiveLevel() - 1;
+    const id = this.type.id;
+    let bonus = 0;
+    if (id === 'laser') bonus = 0.25;
+    return this.type.fireRate / (1 + level * bonus);
   }
 
   addKill() {
@@ -168,7 +208,7 @@ class Tower {
       this.angle = Math.atan2(dy, dx);
 
       if (this.cooldown <= 0) {
-        this.cooldown = this.type.fireRate;
+        this.cooldown = this.getFireRate();
         return new Projectile(
           this.x, this.y, this.target,
           this.getDamage(), this.type.color,
@@ -475,6 +515,7 @@ export class GameEngine {
           kills: t.kills,
           killsRequired: t.getKillsRequired(),
           costRequired: t.getCostRequired(),
+          buyLevelCost: t.getBuyLevelCost(),
           cost: t.type.cost,
         })),
       });
@@ -487,6 +528,11 @@ export class GameEngine {
 
   setPermUpgrades(upgrades) {
     this.permUpgrades = upgrades || {};
+  }
+
+  buyTowerLevel(index) {
+    const tower = this.towers[index];
+    if (tower) tower.buyLevel();
   }
 
   destroy() { this.stop(); }
