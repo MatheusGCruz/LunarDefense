@@ -201,12 +201,20 @@ function GameInner({ permUpgrades, onGameOver, crystals }) {
               {state.towers.map((t, i) => {
                 const td = TOWER_TYPES.find(t2 => t2.id === t.type);
                 const ready = state.points >= t.costRequired;
+                const engine = engineRef.current;
+                const canBuy = engine && !state.gameOver && state.points >= t.buyLevelCost;
                 return (
                   <div key={i} className="tower-entry">
                     <div className="tower-entry-head">
                       <span className="tower-entry-dot" style={{ background: td?.color }} />
                       <span className="tower-entry-name">{td?.name} #{i + 1}</span>
                       <span className="tower-entry-level">Lv{t.level}</span>
+                      <button
+                        className="tower-buy-btn"
+                        disabled={!canBuy}
+                        onClick={() => engine.buyTowerLevel(i)}
+                        title={`Buy next level — ${t.buyLevelCost}◆`}
+                      >+</button>
                     </div>
                     <div className="tower-entry-progress">
                       <span>{t.kills}/{t.killsRequired} kills</span>
@@ -242,7 +250,7 @@ function GameInner({ permUpgrades, onGameOver, crystals }) {
       </div>
 
       <div className="footer">
-        <div className="footer-towers">
+            <div className="footer-towers">
           {TOWER_TYPES.map((t) => {
             const isSelected = selectedTowerId === t.id;
             const sameTypeCount = state.towers.filter(tt => tt.type === t.id).length;
@@ -250,20 +258,25 @@ function GameInner({ permUpgrades, onGameOver, crystals }) {
             const canAfford = state.points >= dynamicCost;
             const permLvl = (permUpgrades && permUpgrades[t.id]) || 0;
             return (
-              <button
-                key={t.id}
-                className={`ft-btn ${isSelected ? 'selected' : ''} ${!canAfford ? 'disabled' : ''}`}
-                onClick={() => handleSelectTower(t)}
-                disabled={state.gameOver}
-              >
-                <div className="ft-icon-wrap">
-                  {permLvl > 0 && <span className="ft-perm-lvl">{permLvl}</span>}
-                  <img src={towerIcons[t.id]} className="ft-icon-img" alt={t.name} />
+              <div key={t.id} className="ft-wrap">
+                <button
+                  className={`ft-btn ${isSelected ? 'selected' : ''} ${!canAfford ? 'disabled' : ''}`}
+                  onClick={() => handleSelectTower(t)}
+                  disabled={state.gameOver}
+                >
+                  <div className="ft-icon-wrap">
+                    {permLvl > 0 && <span className="ft-perm-lvl">{permLvl}</span>}
+                    <img src={towerIcons[t.id]} className="ft-icon-img" alt={t.name} />
+                  </div>
+                  <span className="ft-name">{t.name}</span>
+                   <span className="ft-cost">{dynamicCost}◆</span>
+                  <span className="ft-desc">{t.desc}</span>
+                </button>
+                <div className="ft-tooltip">
+                  DMG: {t.baseDamage} | ROF: {t.fireRate}s
+                  {t.splash > 0 && <span> | SPL: {t.splash}</span>}
                 </div>
-                <span className="ft-name">{t.name}</span>
-                 <span className="ft-cost">{dynamicCost}◆</span>
-                <span className="ft-desc">{t.desc}</span>
-              </button>
+              </div>
             );
           })}
         </div>

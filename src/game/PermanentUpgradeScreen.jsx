@@ -40,9 +40,16 @@ export default function PermanentUpgradeScreen({ onStart }) {
                   <span className="upgrade-lvl">Lv{level}</span>
                 </div>
                 <div className="upgrade-stats">
-                  <span>DMG +{level * 50}%</span>
-                  <span>RNG +{level * 15}%</span>
-                  {t.splash > 0 && <span>SPL +{level * 10}%</span>}
+                  {((id) => {
+                    const lines = {
+                      laser: [{ l: 'ROF', v: `+${level * 25}%` }],
+                      cannon: [{ l: 'DMG', v: `+${level * 10}%` }, { l: 'SPL', v: `+${level * 15}%` }],
+                      sniper: [{ l: 'DMG', v: `+${level * 25}%` }],
+                      pulse: [{ l: 'RNG', v: `+${level * 25}%` }],
+                      missile: [{ l: 'DMG', v: `+${level * 15}%` }, { l: 'RNG', v: `+${level * 10}%` }],
+                    };
+                    return (lines[id] || []).map((x, i) => <span key={i}>{x.l} {x.v}</span>);
+                  })(t.id)}
                   {t.slow > 0 && <span>SLW {Math.round(t.slow * 100)}%</span>}
                 </div>
                 <button

@@ -183,6 +183,36 @@ body {
   flex-shrink: 0;
 }
 
+.tower-buy-btn {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid #00d4ff;
+  background: transparent;
+  color: #00d4ff;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+
+.tower-buy-btn:hover:not(:disabled) {
+  background: #00d4ff;
+  color: #0c0c28;
+}
+
+.tower-buy-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+  border-color: #445566;
+  color: #445566;
+}
+
 .tower-entry-name {
   flex: 1;
   color: #aabbcc;
@@ -277,6 +307,34 @@ body {
   display: flex;
   gap: 8px;
   justify-content: center;
+}
+
+.ft-wrap {
+  position: relative;
+  flex: 1;
+  max-width: 200px;
+}
+
+.ft-tooltip {
+  display: none;
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-bottom: 6px;
+  background: #0c0c28;
+  border: 1px solid #1a1a4a;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 10px;
+  color: #aabbcc;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 100;
+}
+
+.ft-wrap:hover .ft-tooltip {
+  display: block;
 }
 
 .ft-btn {
