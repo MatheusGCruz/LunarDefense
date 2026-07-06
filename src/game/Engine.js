@@ -3,6 +3,7 @@ import {
   PLACEMENT_POINTS, getWaveConfig
 } from './constants.js';
 import { towerSprites, dirForAngle, enemySprites, dirForAngle4, stageMapSrc } from './images.js';
+import { playSfx, playBGM } from './sounds.js';
 
 class Enemy {
   constructor(typeId, waypoints, waveMultiplier, speedMultiplier) {
@@ -270,6 +271,7 @@ export class GameEngine {
     this.isWaveActive = false;
     this.gameOver = false;
     this.waveInProgress = false;
+    this.livesLostThisWave = 0;
 
     this.towers = [];
     this.enemies = [];
@@ -288,6 +290,7 @@ export class GameEngine {
     this.lastTime = 0;
     this.running = false;
     this.onStateChange = null;
+    this.onCrystalBonus = null;
 
     this.mouseX = 0;
     this.mouseY = 0;
@@ -362,6 +365,7 @@ export class GameEngine {
   startWave() {
     if (this.isWaveActive) return;
     this.wave++;
+    this.livesLostThisWave = 0;
     this.waveMultiplier = 1 + (this.wave - 1) * 0.15;
     this.speedMultiplier = Math.pow(1.1, this.wave - 1);
     const config = getWaveConfig(this.wave);
@@ -370,12 +374,14 @@ export class GameEngine {
     this.waveInProgress = true;
     this.isWaveActive = true;
     this.emitState();
+    if (this.onCrystalBonus) this.onCrystalBonus(this.wave, 'wave_start');
   }
 
   start() {
     this.running = true;
     this.lastTime = performance.now();
     this.loop(this.lastTime);
+    playBGM();
   }
 
   stop() { this.running = false; }
@@ -424,7 +430,7 @@ export class GameEngine {
   updateEnemies(dt) {
     for (const e of this.enemies) {
       e.update(dt);
-      if (e.reachedEnd) { this.lives--; this.emitState(); }
+      if (e.reachedEnd) { this.lives--; this.livesLostThisWave++; this.emitState(); }
     }
     this.enemies = this.enemies.filter(e => e.alive);
   }
@@ -432,7 +438,10 @@ export class GameEngine {
   updateTowers(dt) {
     for (const t of this.towers) {
       const proj = t.update(dt, this.enemies);
-      if (proj) this.projectiles.push(proj);
+      if (proj) {
+        this.projectiles.push(proj);
+        playSfx(t.type.id);
+      }
     }
   }
 
@@ -460,6 +469,7 @@ export class GameEngine {
           if (p.sourceTower) p.sourceTower.addKill();
           this.points += e.reward;
         }
+        if (hitEnemies.length > 0) playSfx('killed');
         this.spawnExplosion(p.x, p.y, p.color, 12);
       } else {
         if (p.target && p.target.alive) {
@@ -468,6 +478,7 @@ export class GameEngine {
             this.kills++;
             if (p.sourceTower) p.sourceTower.addKill();
             this.points += p.target.reward;
+            playSfx('killed');
           }
         }
         this.spawnExplosion(p.x, p.y, p.color, 4);
@@ -494,7 +505,11 @@ export class GameEngine {
     if (this.enemiesToSpawn.length === 0 && this.enemies.length === 0) {
       this.waveInProgress = false;
       this.isWaveActive = false;
-        this.waveCountdown = 3;
+      this.waveCountdown = 3;
+      if (this.livesLostThisWave === 0 && this.onCrystalBonus) {
+        const bonus = this.wave * Math.ceil(this.wave / 10);
+        this.onCrystalBonus(bonus, 'wave_clear');
+      }
       this.emitState();
     }
   }
