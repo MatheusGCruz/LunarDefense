@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { GameEngine } from './Engine';
 import { TOWER_TYPES } from './constants';
-import { getGameData, saveGameResult, addCrystals } from './storage';
+import { getGameData, saveGameResult, addCrystals, getNukeCount, incrementNukeCount, spendCrystals, saveGameRecord, getTopRecords, getBestWave } from './storage';
 import { towerIcons } from './images';
-import { stopBGM } from './sounds';
+import { stopBGM, setBGMVolume, setSFXVolume } from './sounds';
 import PermanentUpgradeScreen from './PermanentUpgradeScreen';
 
 export default function GameBoard() {
@@ -11,18 +11,30 @@ export default function GameBoard() {
   const [permUpgrades, setPermUpgrades] = useState(() => getGameData().upgrades);
   const [gameResult, setGameResult] = useState(null);
   const [gameKey, setGameKey] = useState(0);
+  const initialCrystalsRef = useRef(getGameData().crystals);
 
   const handleStartGame = useCallback(() => {
+    initialCrystalsRef.current = getGameData().crystals;
     setPermUpgrades(getGameData().upgrades);
     setPhase('playing');
   }, []);
 
   const handleGameOver = useCallback((kills, points, wave) => {
     stopBGM();
+    const preEndCrystals = getGameData().crystals;
     const result = saveGameResult(kills, points);
+    const waveEarned = preEndCrystals - initialCrystalsRef.current;
+    const totalEarned = waveEarned + result.earned;
     result.wave = wave;
     result.kills = kills;
     result.points = points;
+    const allRecords = saveGameRecord({
+      game: result.matchCount,
+      wave,
+      kills,
+      crystals: totalEarned,
+    });
+    result.isNewRecord = allRecords.length > 0 && allRecords[0].wave === wave && allRecords[0].game === result.matchCount;
     setGameResult(result);
     setPhase('gameover');
   }, []);
@@ -40,6 +52,7 @@ export default function GameBoard() {
       <div className="end-overlay">
         <div className="end-box">
           <h2 className="end-title">GAME OVER</h2>
+          {gameResult.isNewRecord && <div className="end-new-record">NEW RECORD</div>}
           <p className="end-match">Game+{gameResult.matchCount}</p>
           <div className="end-stats">
             <div>Wave Reached: <strong>{gameResult.wave}</strong></div>
@@ -115,6 +128,13 @@ function GameInner({ permUpgrades, onGameOver, crystals }) {
   });
   const [selectedTowerId, setSelectedTowerId] = useState(null);
   const [totalCrystals, setTotalCrystals] = useState(crystals);
+  const [showOptions, setShowOptions] = useState(false);
+  const [bgmVol, setBgmVol] = useState(0.4);
+  const [sfxVol, setSfxVol] = useState(0.5);
+  const [autoUpdate, setAutoUpdate] = useState(false);
+  const [speedUp, setSpeedUp] = useState(false);
+  const [nukeCount, setNukeCount] = useState(() => getNukeCount());
+  const [showRecords, setShowRecords] = useState(false);
   const endedRef = useRef(false);
 
   useEffect(() => {
@@ -153,9 +173,52 @@ function GameInner({ permUpgrades, onGameOver, crystals }) {
     if (engineRef.current) engineRef.current.startWave();
   }, []);
 
+  const handleBgmVol = useCallback((e) => {
+    const v = parseFloat(e.target.value);
+    setBgmVol(v);
+    setBGMVolume(v);
+  }, []);
+
+  const handleSfxVol = useCallback((e) => {
+    const v = parseFloat(e.target.value);
+    setSfxVol(v);
+    setSFXVolume(v);
+  }, []);
+
+  const handleAutoUpdate = useCallback(() => {
+    setAutoUpdate(prev => {
+      const next = !prev;
+      if (engineRef.current) engineRef.current.autoUpdate = next;
+      return next;
+    });
+  }, []);
+
+  const handleSpeedUp = useCallback(() => {
+    setSpeedUp(prev => {
+      const next = !prev;
+      if (engineRef.current) engineRef.current.speedUp = next;
+      return next;
+    });
+  }, []);
+
+  const handleNuke = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine || state.gameOver) return;
+    const count = getNukeCount();
+    const n = count + 1;
+    const cost = n * Math.ceil(n / 10) * 100;
+    if (!spendCrystals(cost)) return;
+    incrementNukeCount();
+    setNukeCount(count + 1);
+    setTotalCrystals(getGameData().crystals);
+    engine.nuke();
+  }, [state.gameOver]);
+
   const selectedTowerType = TOWER_TYPES.find(t => t.id === selectedTowerId);
   const totalKills = state.towers.reduce((s, t) => s + t.kills, 0);
   const hasCrystals = permUpgrades && Object.values(permUpgrades).some(v => v > 0);
+  const nukeN = nukeCount + 1;
+  const nukeCost = nukeN * Math.ceil(nukeN / 10) * 100;
 
   return (
     <div className="game-wrapper">
@@ -198,6 +261,23 @@ function GameInner({ permUpgrades, onGameOver, crystals }) {
       </div>
 
       <div className="game-area">
+        <div className="left-sidebar">
+          <button className="lsidebar-btn" onClick={() => setShowOptions(true)} title="Options">⚙</button>
+          <button className="lsidebar-btn record-btn" onClick={() => setShowRecords(true)} title="Records">🏆</button>
+          <div className="best-wave">{getBestWave()}</div>
+          <div className="nuke-wrap">
+            <button
+              className="nuke-btn"
+              onClick={handleNuke}
+              disabled={state.gameOver}
+              title={`Nuke — ${nukeCost} ◇`}
+            >☢</button>
+            <div className="nuke-info">
+              <span className="nuke-count">{nukeCount}</span>
+              <span className="nuke-cost">{nukeCost}◇</span>
+            </div>
+          </div>
+        </div>
         <canvas ref={canvasRef} className="game-canvas" />
         <aside className="sidebar">
           <h2>ACTIVE TOWERS</h2>
@@ -288,6 +368,64 @@ function GameInner({ permUpgrades, onGameOver, crystals }) {
           })}
         </div>
       </div>
+
+      {showRecords && (
+        <div className="options-overlay" onClick={() => setShowRecords(false)}>
+          <div className="options-box" onClick={e => e.stopPropagation()}>
+            <h2 className="options-title">RECORDS</h2>
+            <table className="records-table">
+              <thead>
+                <tr>
+                  <th>GAME</th>
+                  <th>WAVE</th>
+                  <th>KILLS</th>
+                  <th>CRYSTALS</th>
+                </tr>
+              </thead>
+              <tbody>
+                {getTopRecords().map((r, i) => (
+                  <tr key={i}>
+                    <td>#{r.game}</td>
+                    <td>{r.wave}</td>
+                    <td>{r.kills}</td>
+                    <td>{r.crystals}</td>
+                  </tr>
+                ))}
+                {getTopRecords().length === 0 && (
+                  <tr><td colSpan={4} className="records-empty">No records yet</td></tr>
+                )}
+              </tbody>
+            </table>
+            <button className="options-close" onClick={() => setShowRecords(false)}>CLOSE</button>
+          </div>
+        </div>
+      )}
+      {showOptions && (
+        <div className="options-overlay" onClick={() => setShowOptions(false)}>
+          <div className="options-box" onClick={e => e.stopPropagation()}>
+            <h2 className="options-title">OPTIONS</h2>
+            <div className="options-row">
+              <span className="options-lbl">BGM Volume</span>
+              <input type="range" min="0" max="1" step="0.05" value={bgmVol} onChange={handleBgmVol} />
+              <span className="options-val">{Math.round(bgmVol * 100)}%</span>
+            </div>
+            <div className="options-row">
+              <span className="options-lbl">SFX Volume</span>
+              <input type="range" min="0" max="1" step="0.05" value={sfxVol} onChange={handleSfxVol} />
+              <span className="options-val">{Math.round(sfxVol * 100)}%</span>
+            </div>
+            <label className="options-check">
+              <input type="checkbox" checked={autoUpdate} onChange={handleAutoUpdate} />
+              Auto Update
+            </label>
+            <label className="options-check">
+              <input type="checkbox" checked={speedUp} onChange={handleSpeedUp} />
+              Speed Up (wave ×)
+            </label>
+            <button className="options-close" onClick={() => setShowOptions(false)}>CLOSE</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
