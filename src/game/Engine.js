@@ -148,39 +148,47 @@ class Tower {
   }
 
   getDamage() {
-    const level = this.getEffectiveLevel() - 1;
+    const permLevels = this.permLevel;
+    const gameLevels = this.level - 1;
     const id = this.type.id;
     let bonus = 0;
     if (id === 'cannon') bonus = 0.10;
     else if (id === 'sniper') bonus = 0.25;
     else if (id === 'missile') bonus = 0.15;
-    return this.type.baseDamage * (1 + level * bonus);
+    const mult = permLevels + gameLevels * 10;
+    return this.type.baseDamage * (1 + mult * bonus);
   }
 
   getRange() {
-    const level = this.getEffectiveLevel() - 1;
+    const permLevels = this.permLevel;
+    const gameLevels = this.level - 1;
     const id = this.type.id;
     let bonus = 0;
     if (id === 'pulse') bonus = 0.25;
     else if (id === 'missile') bonus = 0.10;
-    return this.type.baseRange * (1 + level * bonus);
+    const mult = permLevels + gameLevels * 10;
+    return this.type.baseRange * (1 + mult * bonus);
   }
 
   getSplashRadius() {
     if (!this.type.splash) return 0;
-    const level = this.getEffectiveLevel() - 1;
+    const permLevels = this.permLevel;
+    const gameLevels = this.level - 1;
     const id = this.type.id;
     let bonus = 0;
     if (id === 'cannon') bonus = 0.15;
-    return this.type.splash * (1 + level * bonus);
+    const mult = permLevels + gameLevels * 10;
+    return this.type.splash * (1 + mult * bonus);
   }
 
   getFireRate() {
-    const level = this.getEffectiveLevel() - 1;
+    const permLevels = this.permLevel;
+    const gameLevels = this.level - 1;
     const id = this.type.id;
     let bonus = 0;
     if (id === 'laser') bonus = 0.25;
-    return this.type.fireRate / (1 + level * bonus);
+    const mult = permLevels + gameLevels * 10;
+    return this.type.fireRate / (1 + mult * bonus);
   }
 
   addKill() {
@@ -291,6 +299,8 @@ export class GameEngine {
     this.running = false;
     this.onStateChange = null;
     this.onCrystalBonus = null;
+    this.autoUpdate = false;
+    this.speedUp = false;
 
     this.mouseX = 0;
     this.mouseY = 0;
@@ -388,8 +398,9 @@ export class GameEngine {
 
   loop(time) {
     if (!this.running) return;
-    const dt = Math.min((time - this.lastTime) / 1000, 0.05);
+    let dt = Math.min((time - this.lastTime) / 1000, 0.05);
     this.lastTime = time;
+    if (this.speedUp) dt *= Math.max(1, this.wave);
     this.update(dt);
     this.render();
     requestAnimationFrame((t) => this.loop(t));
@@ -403,6 +414,7 @@ export class GameEngine {
     this.updateTowers(dt);
     this.updateProjectiles(dt);
     this.updateParticles(dt);
+    if (this.autoUpdate) this.updateAutoUpgrade();
     this.checkWaveComplete();
     if (this.lives <= 0) { this.gameOver = true; this.isWaveActive = false; this.emitState(); }
   }
@@ -548,6 +560,26 @@ export class GameEngine {
   buyTowerLevel(index) {
     const tower = this.towers[index];
     if (tower) tower.buyLevel();
+  }
+
+  updateAutoUpgrade() {
+    for (const tower of this.towers) {
+      if (this.points >= tower.getBuyLevelCost()) {
+        tower.buyLevel();
+      }
+    }
+  }
+
+  nuke() {
+    for (const e of this.enemies) {
+      if (e.alive) {
+        this.kills++;
+        this.points += e.reward;
+      }
+    }
+    this.enemies = [];
+    this.spawnExplosion(WIDTH / 2, HEIGHT / 2, '#ff8800', 30);
+    this.emitState();
   }
 
   destroy() { this.stop(); }

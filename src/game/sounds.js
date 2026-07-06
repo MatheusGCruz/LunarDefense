@@ -13,13 +13,24 @@ const sfxMap = {
 };
 
 let bgmAudio = null;
+let bgmVolume = 0.4;
+let sfxVolume = 0.5;
+
+export function setBGMVolume(v) {
+  bgmVolume = v;
+  if (bgmAudio) bgmAudio.volume = v;
+}
+
+export function setSFXVolume(v) {
+  sfxVolume = v;
+}
 
 export function playBGM() {
   stopBGM();
   const src = bgmTracks[Math.floor(Math.random() * bgmTracks.length)];
   bgmAudio = new Audio(src);
   bgmAudio.loop = true;
-  bgmAudio.volume = 0.4;
+  bgmAudio.volume = bgmVolume;
   bgmAudio.play().catch(() => {});
 }
 
@@ -35,6 +46,6 @@ export function playSfx(name) {
   const src = sfxMap[name];
   if (!src) return;
   const audio = new Audio(src);
-  audio.volume = 0.5;
+  audio.volume = sfxVolume;
   audio.play().catch(() => {});
 }
