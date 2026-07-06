@@ -33,6 +33,13 @@ export function purchaseUpgrade(towerId, cost) {
   return true;
 }
 
+export function addCrystals(amount) {
+  const data = getGameData();
+  data.crystals += amount;
+  save(data);
+  return { earned: amount, total: data.crystals };
+}
+
 export function getUpgradeCost(towerCost, currentLevel) {
   return 10 * towerCost * Math.pow(2, currentLevel);
 }

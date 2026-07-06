@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { GameEngine } from './Engine';
 import { TOWER_TYPES } from './constants';
-import { getGameData, saveGameResult } from './storage';
+import { getGameData, saveGameResult, addCrystals } from './storage';
 import { towerIcons } from './images';
+import { stopBGM } from './sounds';
 import PermanentUpgradeScreen from './PermanentUpgradeScreen';
 
 export default function GameBoard() {
@@ -17,6 +18,7 @@ export default function GameBoard() {
   }, []);
 
   const handleGameOver = useCallback((kills, points, wave) => {
+    stopBGM();
     const result = saveGameResult(kills, points);
     result.wave = wave;
     result.kills = kills;
@@ -112,6 +114,7 @@ function GameInner({ permUpgrades, onGameOver, crystals }) {
     towers: [],
   });
   const [selectedTowerId, setSelectedTowerId] = useState(null);
+  const [totalCrystals, setTotalCrystals] = useState(crystals);
   const endedRef = useRef(false);
 
   useEffect(() => {
@@ -125,9 +128,13 @@ function GameInner({ permUpgrades, onGameOver, crystals }) {
         onGameOver(s.kills, s.points, s.wave);
       }
     };
+    engine.onCrystalBonus = (amount) => {
+      const result = addCrystals(amount);
+      setTotalCrystals(result.total);
+    };
     engine.start();
     engineRef.current = engine;
-    return () => engine.destroy();
+    return () => { engine.destroy(); stopBGM(); };
   }, []);
 
   const handleSelectTower = useCallback((towerType) => {
@@ -177,7 +184,7 @@ function GameInner({ permUpgrades, onGameOver, crystals }) {
           </div>
           <div className="hstat">
             <span className="hstat-icon">◇</span>
-            <span className="hstat-val">{crystals}</span>
+            <span className="hstat-val">{totalCrystals}</span>
             <span className="hstat-lbl">CRYSTALS</span>
           </div>
         </div>
